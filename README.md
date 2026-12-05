@@ -1,13 +1,38 @@
-# Workstream
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img alt="Workstream" src="docs/assets/logo-light.svg" width="300">
+  </picture>
+</h1>
 
-Workstream groups linked Git worktrees from multiple local repositories in one directory. Templates capture which repositories to check out, and leases coordinate who is working in a stream. Git on `PATH` is required. The CLI runs on macOS and Linux, and builds with Go 1.23 or later.
+Workstream gives each task one directory that holds a linked Git worktree from every repository the task touches. Parallel agents and people never share a checkout, leases record who owns each stream, and every command can emit JSON with stable exit codes.
+
+## How it works
+
+- **Base**: a canonical clone registered under an alias. Workstream fetches it and creates stream branches and linked worktrees from it, but never changes its working tree.
+- **Stream**: one directory per task, with a worktree for each base on the stream's branch and a `workstream.toml` manifest.
+- **Template**: a saved set of bases, so the next multi-repo task starts with one command.
+- **Lease**: a `.lease` file naming the owner, such as `agent:codex-1` or `human:alex`. Lease-sensitive commands refuse to act for another owner.
+- **Handoff**: an `AGENTS.md` at the stream root routes a fresh agent session to each checkout.
 
 ## Install
+
+Workstream needs Git on `PATH`, runs on macOS and Linux, and builds with Go 1.23 or later.
+
+From a checkout:
 
 ```sh
 go install ./cmd/workstream
 workstream init
 ```
+
+From the module path, while the repository is private, tell Go to skip the public module proxy and use your Git credentials:
+
+```sh
+GOPRIVATE=github.com/astrojose/workstream go install github.com/astrojose/workstream/cmd/workstream@latest
+```
+
+[`.goreleaser.yaml`](.goreleaser.yaml) builds macOS and Linux archives that include the binary, this README, the license, and the agent skill. Run `workstream version --json` to confirm which build is on `PATH`.
 
 Workstream keeps config and templates in `$XDG_CONFIG_HOME/workstream` or `~/.config/workstream`. Set `--config /path/to/config.toml` to use a separate config and its sibling `templates/` directory.
 
@@ -69,7 +94,7 @@ Pass `--json` to get one object with `ok`, `command`, `data`, and `error`. For e
 
 ## Install the agent plugin
 
-The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host and make sure the binary on the agent session's `PATH` supports `workstream base ensure`. The skill uses your local Workstream configuration, templates, and leases.
+The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host, then run `workstream version --json` from the agent session to confirm the binary is on its `PATH`. Builds without the `version` command are too old for this skill, so reinstall them. The skill uses your local Workstream configuration, templates, and leases.
 
 Register the [GitHub marketplace](https://github.com/astrojose/workstream) once its files are available on the repository's default branch. Use Git credentials with read access if the repository is private.
 
@@ -129,3 +154,11 @@ unset -f ws_demo
 ```
 
 Run `go test ./...` for unit tests and subprocess tests with local Git repositories, including nested submodules.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, and pull request guidelines.
+
+## License
+
+Workstream is released under the [MIT License](LICENSE).
