@@ -1,0 +1,8 @@
+{
+  "name": "workstream",
+  "version": "1",
+  "outputDirectory": "../assets",
+  "assetDirectories": ["../assets"],
+  "fontDirectories": [],
+  "brand": "brand.json"
+}

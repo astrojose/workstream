@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-width="10">
+  <title>Workstream</title>
+  <path d="M22 50C48 50 50 24 80 24M22 50C48 50 50 76 80 76" stroke="#15181D"/>
+  <path d="M22 50H80" stroke="#0E9F8E"/>
+  <circle cx="22" cy="50" r="10" fill="#15181D"/>
+</svg>
