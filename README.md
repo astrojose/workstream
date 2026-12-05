@@ -9,7 +9,20 @@ go install ./cmd/workstream
 workstream init
 ```
 
-Workstream uses `$XDG_CONFIG_HOME/workstream` or `~/.config/workstream`. Set `--config /path/to/config.toml` to use a separate config and its sibling `templates/` directory. Streams default to `~/work/streams`. Each stream contains a `workstream.toml` manifest and a `.lease` file while claimed.
+Workstream keeps config and templates in `$XDG_CONFIG_HOME/workstream` or `~/.config/workstream`. Set `--config /path/to/config.toml` to use a separate config and its sibling `templates/` directory.
+
+Data defaults to `~/.workstreams`, with linked checkouts in `streams/` and managed clones in `bases/`. Set `WORKSTREAM_HOME` to choose another data directory. Configured `streams_dir` and `bases_dir` take precedence over those defaults, so existing configured roots stay in use. Each stream contains a `workstream.toml` manifest and a `.lease` file while claimed.
+
+## Prepare base repositories
+
+Give `base ensure` a repository URL and an alias. Supply `--path` to use a specific canonical clone, or let Workstream reuse its registration or provision a managed clone.
+
+```sh
+workstream base ensure web --repo https://github.com/example/web.git --path ~/work/bases/web --default-branch main --json
+workstream base ensure api --repo git@github.com:example/api.git --submodules --json
+```
+
+Workstream checks the configured `origin` against the requested repository. A conflicting alias, path, or origin stops the operation. If you omit `--default-branch`, Workstream uses the registered starting branch or the clone's `origin/HEAD`. Managed clones are stored by host and repository namespace. Repeating the command returns the same verified base. The JSON `action` is `cloned` or `reused`.
 
 ## Create a stream
 
@@ -56,7 +69,7 @@ Pass `--json` to get one object with `ok`, `command`, `data`, and `error`. For e
 
 ## Install the agent plugin
 
-The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host and make sure `workstream` is on the agent session's `PATH`. The skill uses your local Workstream configuration, templates, and leases.
+The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host and make sure the binary on the agent session's `PATH` supports `workstream base ensure`. The skill uses your local Workstream configuration, templates, and leases.
 
 Register the [GitHub marketplace](https://github.com/astrojose/workstream) once its files are available on the repository's default branch. Use Git credentials with read access if the repository is private.
 
@@ -75,6 +88,8 @@ claude plugin install workstream@workstream
 ```
 
 Open a fresh session and ask “Use Workstream to list my streams and show who owns each lease.” In Claude Code, you can also invoke `/workstream:workstream`. Compatible Agent Plugins hosts discover the same skill through the [portable manifest](plugin.json).
+
+When handing work from planning to execution, open the stream root in a fresh agent session and claim it with that session's own owner ID. The root `AGENTS.md` routes the session to the checkouts and any local scope or handoff notes. You can also continue in the current session.
 
 To test from a local checkout, run the marketplace registration command with the checkout's absolute path in place of `astrojose/workstream`. The plugin ID remains `workstream@workstream`.
 

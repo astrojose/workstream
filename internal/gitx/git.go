@@ -123,6 +123,38 @@ func (g Client) ValidateBase(ctx context.Context, path string) (string, error) {
 
 func trimLine(value string) string { return strings.TrimSuffix(value, "\n") }
 
+func (g Client) Clone(ctx context.Context, source, target string) error {
+	_, err := g.run(ctx, filepath.Dir(target), "clone", "--origin", "origin", "--no-recurse-submodules", "--", source, target)
+	return err
+}
+
+// Use the configured fetch URL, so a transport rewrite does not change the
+// repository identity stored in a clone.
+func (g Client) OriginURL(ctx context.Context, path string) (string, error) {
+	out, err := g.run(ctx, path, "config", "--local", "--null", "--get-all", "remote.origin.url")
+	if exited(err, 1) {
+		return "", apperr.New(apperr.Invalid, "base %q has no origin URL", path)
+	}
+	first, _, _ := strings.Cut(out, "\x00")
+	return first, err
+}
+
+func (g Client) OriginDefaultBranch(ctx context.Context, path string) (string, error) {
+	const prefix = "refs/remotes/origin/"
+	out, err := g.run(ctx, path, "symbolic-ref", "--quiet", prefix+"HEAD")
+	if exited(err, 1) || exited(err, 128) {
+		return "", apperr.New(apperr.Invalid, "base %q has no origin default branch. Pass --default-branch", path)
+	}
+	if err != nil {
+		return "", err
+	}
+	branch, ok := strings.CutPrefix(trimLine(out), prefix)
+	if !ok || branch == "" || branch == "HEAD" {
+		return "", apperr.New(apperr.Invalid, "base %q has an invalid origin default branch. Pass --default-branch", path)
+	}
+	return branch, nil
+}
+
 func (g Client) ValidateBranch(ctx context.Context, dir, branch string) error {
 	if branch == "" || branch == "HEAD" || strings.HasPrefix(branch, "-") {
 		return apperr.New(apperr.Invalid, "invalid branch %q", branch)

@@ -13,7 +13,7 @@ import (
 )
 
 type File struct {
-	StreamsDir   string          `toml:"streams_dir"`
+	StreamsDir   string          `toml:"streams_dir,omitempty"`
 	BasesDir     string          `toml:"bases_dir,omitempty"`
 	DefaultOwner string          `toml:"default_owner,omitempty"`
 	Bases        map[string]Base `toml:"bases"`
@@ -55,12 +55,12 @@ func Path(override string) (string, error) {
 }
 
 func Load(path string) (File, error) {
-	cfg := File{StreamsDir: "~/work/streams", Bases: make(map[string]Base)}
+	cfg := File{Bases: make(map[string]Base)}
 	if err := store.ReadTOML(path, &cfg); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return File{}, err
 	}
-	if strings.TrimSpace(cfg.StreamsDir) == "" {
-		return File{}, apperr.New(apperr.Invalid, "streams_dir cannot be empty")
+	if cfg.StreamsDir != "" && strings.TrimSpace(cfg.StreamsDir) == "" {
+		return File{}, apperr.New(apperr.Invalid, "streams_dir cannot be blank")
 	}
 	for alias, base := range cfg.Bases {
 		if err := store.Name("base alias", alias); err != nil {
@@ -97,7 +97,11 @@ func Init(path string) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	for _, dir := range []string{TemplatesPath(path), streams} {
+	bases, err := cfg.ManagedBasesPath(path)
+	if err != nil {
+		return File{}, err
+	}
+	for _, dir := range []string{TemplatesPath(path), streams, bases} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return File{}, err
 		}
@@ -108,7 +112,25 @@ func Init(path string) (File, error) {
 func Lock(path string) (func(), error) { return store.Lock(path + ".lock") }
 
 func (cfg File) StreamsPath(path string) (string, error) {
-	return store.Absolute(cfg.StreamsDir, filepath.Dir(path))
+	return dataPath(cfg.StreamsDir, path, "streams")
+}
+
+func (cfg File) ManagedBasesPath(path string) (string, error) {
+	return dataPath(cfg.BasesDir, path, "bases")
+}
+
+func dataPath(override, configPath, directory string) (string, error) {
+	if override != "" {
+		return store.Absolute(override, filepath.Dir(configPath))
+	}
+	home := os.Getenv("WORKSTREAM_HOME")
+	if home == "" {
+		home = "~/.workstreams"
+	}
+	if !filepath.IsAbs(home) && home != "~" && !strings.HasPrefix(home, "~/") {
+		return "", apperr.New(apperr.Invalid, "WORKSTREAM_HOME must be an absolute path or start with ~/")
+	}
+	return store.Absolute(filepath.Join(home, directory), "")
 }
 
 func (cfg File) ResolvePath(value, configPath, relativeTo string) (string, error) {

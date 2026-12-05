@@ -52,6 +52,7 @@ func TestCLI(t *testing.T) {
 		{"rollback", rollback},
 		{"fetch and branches", fetchAndBranches},
 		{"arguments and concurrent mutations", concurrentMutations},
+		{"ensure bases and prepare a stream", ensureBases},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -60,6 +61,7 @@ func TestCLI(t *testing.T) {
 				t.Fatal(err)
 			}
 			f := fixture{bin: bin, config: filepath.Join(dir, "config.toml"), root: dir, streams: filepath.Join(dir, "streams")}
+			t.Setenv("WORKSTREAM_HOME", filepath.Join(dir, "workstream-data"))
 			write(t, f.config, "streams_dir = \"./streams\"\ndefault_owner = \"human:tester\"\n")
 			f.ok(t, "", "init")
 			tc.run(t, f)

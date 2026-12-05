@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/astrojose/workstream/internal/apperr"
+	"github.com/astrojose/workstream/internal/base"
 	"github.com/astrojose/workstream/internal/config"
 	"github.com/astrojose/workstream/internal/output"
 	"github.com/astrojose/workstream/internal/store"
@@ -28,8 +29,12 @@ func (a *application) initCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		a.data = map[string]string{"config_path": path, "templates_dir": config.TemplatesPath(path), "streams_dir": streams}
-		a.human = fmt.Sprintf("Config: %s\nStreams: %s\n", path, streams)
+		bases, err := cfg.ManagedBasesPath(path)
+		if err != nil {
+			return err
+		}
+		a.data = map[string]string{"config_path": path, "templates_dir": config.TemplatesPath(path), "streams_dir": streams, "bases_dir": bases}
+		a.human = fmt.Sprintf("Config: %s\nStreams: %s\nManaged bases: %s\n", path, streams, bases)
 		return nil
 	})
 }
@@ -145,8 +150,38 @@ func (a *application) baseCmd() *cobra.Command {
 		return nil
 	})
 
-	root.AddCommand(add, list, rm)
+	root.AddCommand(add, a.ensureBaseCmd(), list, rm)
 	return root
+}
+
+func (a *application) ensureBaseCmd() *cobra.Command {
+	var opts base.EnsureOptions
+	var submodules bool
+	cmd := command("ensure <alias>", "Reuse or clone a verified base repository", cobra.ExactArgs(1), func(cmd *cobra.Command, args []string) error {
+		path, err := config.Path(a.configPath)
+		if err != nil {
+			return err
+		}
+		opts.Alias = args[0]
+		if cmd.Flags().Changed("path") && opts.Path == "" {
+			return apperr.New(apperr.Invalid, "--path cannot be empty")
+		}
+		if cmd.Flags().Changed("submodules") {
+			opts.Submodules = &submodules
+		}
+		result, err := base.Ensure(cmd.Context(), path, a.git(), opts)
+		if err != nil {
+			return err
+		}
+		a.data = result
+		a.human = fmt.Sprintf("Base %s %s at %s (branch %s)\n", result.Alias, result.Action, result.Path, result.DefaultBranch)
+		return nil
+	})
+	cmd.Flags().StringVar(&opts.Repo, "repo", "", "Required HTTPS or SSH Git repository URL")
+	cmd.Flags().StringVar(&opts.Path, "path", "", "Existing canonical clone to register")
+	cmd.Flags().StringVar(&opts.DefaultBranch, "default-branch", "", "Starting branch (defaults to origin HEAD)")
+	cmd.Flags().BoolVar(&submodules, "submodules", false, "Initialize submodules during checkout")
+	return cmd
 }
 
 func (a *application) templateCmd() *cobra.Command {
