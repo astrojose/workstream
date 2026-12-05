@@ -1,6 +1,6 @@
 ---
 name: workstream
-description: Manage isolated multi-repo workstreams (worktrees + submodules) using the `workstream` (`ws`) CLI. Use when working across multiple repositories, starting parallel tasks, or checking workspace ownership.
+description: Manage isolated multi-repo workstreams (worktrees + submodules) using the `workstream` CLI. Use when working across multiple repositories, starting parallel tasks, or checking workspace ownership.
 ---
 
 # Workstream Agent Contract
@@ -8,6 +8,7 @@ description: Manage isolated multi-repo workstreams (worktrees + submodules) usi
 1. **Never edit canonical base clones directly.** Make changes in the workstream checkouts reported by the CLI.
 2. **Always pass `--json`** when invoking `workstream` so outputs are structured and unambiguous.
 3. **Discover existing state first:**
+   - Run `workstream version --json` to confirm the CLI is on `PATH`. If it fails, ask the user to install or update Workstream.
    - Run `workstream list --json` to see active workstreams and leases.
    - Run `workstream template list --json` to see available multi-repo templates.
    - Run `workstream base list --json` to see registered bases.
