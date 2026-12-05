@@ -20,4 +20,5 @@ archives:
   - formats: [tar.gz]
     files:
       - README.md
+      - LICENSE
       - skills/workstream/SKILL.md
