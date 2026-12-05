@@ -49,6 +49,7 @@ func TestCLI(t *testing.T) {
 		run  func(*testing.T, fixture)
 	}{
 		{"template lifecycle", templateLifecycle},
+		{"repository activity", repositoryActivity},
 		{"rollback", rollback},
 		{"fetch and branches", fetchAndBranches},
 		{"arguments and concurrent mutations", concurrentMutations},
@@ -141,7 +142,8 @@ base = "api"
 	write(t, filepath.Join(child, "tracked"), "edited submodule\n")
 	write(t, filepath.Join(child, "new"), "untracked submodule\n")
 	status = decode[stream.Status](t, f.ok(t, "", "status", "feature"))
-	if status.Repos[0].Dirty != 1 || status.Repos[0].Untracked != 1 ||
+	if status.ActiveRepos != 2 || !status.Repos[1].Active ||
+		status.Repos[0].Dirty != 1 || status.Repos[0].Untracked != 1 ||
 		status.Repos[1].Dirty != 1 || status.Repos[1].Submodule != "dirty" {
 		t.Fatalf("dirty status: %+v", status.Repos)
 	}
@@ -401,6 +403,39 @@ func decode[T any](t *testing.T, body response) T {
 		t.Fatal(err)
 	}
 	return result
+}
+
+func repositoryActivity(t *testing.T, f fixture) {
+	base := repository(t, f.root, "base")
+	f.ok(t, "", "new", "activity")
+	f.ok(t, "", "add", base, "--stream", "activity", "--alias", "repo", "--no-fetch")
+	path := filepath.Join(f.streams, "activity", "repo")
+
+	assertActivity := func(want int, clean bool) {
+		t.Helper()
+		status := decode[stream.Status](t, f.ok(t, "", "status", "activity"))
+		if status.ActiveRepos != want || len(status.Repos) != 1 || status.Repos[0].Active != (want > 0) {
+			t.Fatalf("status activity = %+v, want %d active", status, want)
+		}
+		list := decode[[]stream.Summary](t, f.ok(t, "", "list"))
+		if len(list) != 1 || list[0].ActiveRepos != want || list[0].Clean != clean {
+			t.Fatalf("list activity = %+v, want %d active and clean=%t", list, want, clean)
+		}
+	}
+	assertActivity(0, true)
+	write(t, filepath.Join(path, "tracked"), "edited\n")
+	assertActivity(1, false)
+	git(t, path, "restore", "tracked")
+	write(t, filepath.Join(path, "new"), "untracked\n")
+	assertActivity(1, false)
+	git(t, path, "add", "new")
+	git(t, path, "commit", "-m", "Add a file")
+	assertActivity(1, true)
+
+	cmd := exec.Command(f.bin, "--config", f.config, "list")
+	if out, err := cmd.CombinedOutput(); err != nil || !bytes.Contains(out, []byte("1/1 active")) {
+		t.Fatalf("human list: %q, %v", out, err)
+	}
 }
 
 func repository(t *testing.T, root, name string) string {
