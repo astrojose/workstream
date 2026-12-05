@@ -1,0 +1,24 @@
+{
+  "name": "workstream",
+  "description": "Create and manage isolated Git workstreams for multi-repository tasks.",
+  "version": "0.1.0",
+  "author": {
+    "name": "astrojose",
+    "url": "https://github.com/astrojose"
+  },
+  "homepage": "https://github.com/astrojose/workstream",
+  "repository": "https://github.com/astrojose/workstream",
+  "keywords": [
+    "git",
+    "worktrees",
+    "workstream"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Workstream",
+    "shortDescription": "Manage Git worktrees and agent leases.",
+    "developerName": "astrojose",
+    "category": "Developer",
+    "websiteURL": "https://github.com/astrojose/workstream"
+  }
+}

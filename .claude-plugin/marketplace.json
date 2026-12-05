@@ -1,0 +1,16 @@
+{
+  "name": "workstream",
+  "metadata": {
+    "description": "Create and manage isolated Git workstreams for multi-repository tasks."
+  },
+  "owner": {
+    "name": "astrojose",
+    "url": "https://github.com/astrojose"
+  },
+  "plugins": [
+    {
+      "name": "workstream",
+      "source": "./"
+    }
+  ]
+}
