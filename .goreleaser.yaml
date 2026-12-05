@@ -5,6 +5,8 @@ project_name: workstream
 builds:
   - main: ./cmd/workstream
     binary: workstream
+    ldflags:
+      - -s -w -X github.com/astrojose/workstream/internal/cli.version={{.Version}}
     env:
       - CGO_ENABLED=0
     goos:

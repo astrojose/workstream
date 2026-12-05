@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,10 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
+
+// version is set for releases with
+// -ldflags "-X github.com/astrojose/workstream/internal/cli.version=<version>".
+var version = "dev"
 
 type application struct {
 	configPath string
@@ -94,8 +99,27 @@ func (a *application) root() *cobra.Command {
 	root.Args = checked(cobra.NoArgs)
 	root.Run = func(cmd *cobra.Command, _ []string) { a.showHelp(cmd) }
 	root.AddCommand(a.initCmd(), a.baseCmd(), a.templateCmd(), a.newCmd(), a.addCmd(),
-		a.listCmd(), a.statusCmd(), a.claimCmd(), a.releaseCmd(), a.removeCmd(), a.pathCmd())
+		a.listCmd(), a.statusCmd(), a.claimCmd(), a.releaseCmd(), a.removeCmd(), a.pathCmd(), a.versionCmd())
 	return root
+}
+
+func (a *application) versionCmd() *cobra.Command {
+	return command("version", "Print the Workstream version", cobra.NoArgs, func(*cobra.Command, []string) error {
+		v := currentVersion()
+		a.data, a.human = map[string]string{"version": v}, v+"\n"
+		return nil
+	})
+}
+
+// currentVersion falls back to module build info so `go install ...@vX` reports vX.
+func currentVersion() string {
+	if version != "dev" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return version
 }
 
 func (a *application) showHelp(cmd *cobra.Command) {
