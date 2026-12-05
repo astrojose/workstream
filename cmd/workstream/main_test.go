@@ -54,6 +54,7 @@ func TestCLI(t *testing.T) {
 		{"fetch and branches", fetchAndBranches},
 		{"arguments and concurrent mutations", concurrentMutations},
 		{"ensure bases and prepare a stream", ensureBases},
+		{"version", reportVersion},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -356,6 +357,13 @@ func concurrentMutations(t *testing.T, f fixture) {
 		t.Fatalf("verbose status with inherited GIT_DIR: %v, stdout %s, stderr %s", err, out, &diagnostics)
 	}
 	f.ok(t, "", "rm", "race", "--delete-branches")
+}
+
+func reportVersion(t *testing.T, f fixture) {
+	body := f.ok(t, "", "version")
+	if got := decode[map[string]string](t, body)["version"]; body.Command != "version" || got == "" {
+		t.Fatalf("version payload: command=%q version=%q", body.Command, got)
+	}
 }
 
 func (f fixture) ok(t *testing.T, dir string, args ...string) response {
