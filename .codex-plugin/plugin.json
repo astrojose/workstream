@@ -19,6 +19,8 @@
     "shortDescription": "Manage Git worktrees and agent leases.",
     "developerName": "astrojose",
     "category": "Developer",
-    "websiteURL": "https://github.com/astrojose/workstream"
+    "websiteURL": "https://github.com/astrojose/workstream",
+    "logo": "./docs/assets/app-icon-light.png",
+    "composerIcon": "./docs/assets/favicon.svg"
   }
 }
