@@ -102,7 +102,8 @@ func (a *application) listCmd() *cobra.Command {
 			if !item.Clean {
 				state = "dirty"
 			}
-			rows = append(rows, []string{item.Name, strconv.Itoa(item.RepoCount), item.Owner, state, item.Path})
+			activity := fmt.Sprintf("%d/%d active", item.ActiveRepos, item.RepoCount)
+			rows = append(rows, []string{item.Name, activity, item.Owner, state, item.Path})
 		}
 		a.data, a.human = list, output.Table(rows)
 		return nil

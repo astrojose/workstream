@@ -20,6 +20,10 @@ func (s State) Clean() bool {
 	return s.Dirty == 0 && s.Untracked == 0 && s.Submodule != "dirty"
 }
 
+func (s State) Active() bool {
+	return s.Ahead > 0 || s.Dirty > 0 || s.Untracked > 0 || s.Submodule == "dirty"
+}
+
 func (g Client) Status(ctx context.Context, path, base, baseBranch string) (State, error) {
 	state, upstream, err := g.changes(ctx, path, true)
 	if err != nil {

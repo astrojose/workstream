@@ -13,10 +13,11 @@ import (
 )
 
 type Status struct {
-	Name  string       `json:"name"`
-	Path  string       `json:"path"`
-	Lease *lease.Lease `json:"lease"`
-	Repos []RepoStatus `json:"repos"`
+	Name        string       `json:"name"`
+	Path        string       `json:"path"`
+	Lease       *lease.Lease `json:"lease"`
+	Repos       []RepoStatus `json:"repos"`
+	ActiveRepos int          `json:"active_repos"`
 }
 
 type RepoStatus struct {
@@ -29,14 +30,16 @@ type RepoStatus struct {
 	Ahead     int    `json:"ahead"`
 	Behind    int    `json:"behind"`
 	Submodule string `json:"submodules"`
+	Active    bool   `json:"active"`
 }
 
 type Summary struct {
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	RepoCount int    `json:"repo_count"`
-	Owner     string `json:"owner"`
-	Clean     bool   `json:"clean"`
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	RepoCount   int    `json:"repo_count"`
+	Owner       string `json:"owner"`
+	Clean       bool   `json:"clean"`
+	ActiveRepos int    `json:"active_repos"`
 }
 
 func (m Manager) Status(ctx context.Context, name string) (Status, error) {
@@ -53,7 +56,13 @@ func (m Manager) Status(ctx context.Context, name string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{Name: name, Path: dir, Lease: current, Repos: repos}, nil
+	status := Status{Name: name, Path: dir, Lease: current, Repos: repos}
+	for _, repo := range repos {
+		if repo.Active {
+			status.ActiveRepos++
+		}
+	}
+	return status, nil
 }
 
 func (m Manager) List(ctx context.Context, owner string, idle bool) ([]Summary, error) {
@@ -105,6 +114,9 @@ func (m Manager) summary(ctx context.Context, name, owner string, idle bool) (Su
 		return Summary{}, false, err
 	}
 	for _, repo := range repos {
+		if repo.Active {
+			summary.ActiveRepos++
+		}
 		if repo.Dirty > 0 || repo.Untracked > 0 || repo.Submodule == "dirty" {
 			summary.Clean = false
 		}
@@ -129,7 +141,7 @@ func (m Manager) inspect(ctx context.Context, dir string, repos []Repo) ([]RepoS
 			status[index] = RepoStatus{
 				Alias: repo.Alias, Path: path, BasePath: repo.BasePath, Branch: state.Branch,
 				Dirty: state.Dirty, Untracked: state.Untracked, Ahead: state.Ahead,
-				Behind: state.Behind, Submodule: state.Submodule,
+				Behind: state.Behind, Submodule: state.Submodule, Active: state.Active(),
 			}
 			return nil
 		})
