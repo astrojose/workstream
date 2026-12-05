@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "app-icon-dark",
+  "canvas": { "width": 512, "height": 512, "background": "transparent" },
+  "layers": [
+    { "id": "tile", "type": "shape", "shapeType": "rectangle", "x": 0, "y": 0, "width": 512, "height": 512, "radius": 112, "fill": "brand.color.backgroundDark" },
+    { "id": "mark", "type": "image", "src": "brand.logo.markDark", "x": 106, "y": 106, "width": 300, "height": 300, "fit": "contain" }
+  ]
+}

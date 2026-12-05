@@ -1,0 +1,8 @@
+{
+  "version": "1",
+  "name": "icon-512",
+  "canvas": { "width": 512, "height": 512, "background": "brand.color.background" },
+  "layers": [
+    { "id": "mark", "type": "image", "src": "brand.logo.mark", "x": 96, "y": 96, "width": 320, "height": 320, "fit": "contain" }
+  ]
+}

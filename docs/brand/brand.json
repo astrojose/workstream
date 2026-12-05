@@ -1,0 +1,41 @@
+{
+  "name": "Workstream",
+  "version": "1",
+  "colors": {
+    "primary": "#0E9F8E",
+    "secondary": "#5B6470",
+    "accent": "#0E9F8E",
+    "background": "#F7F7F4",
+    "text": "#15181D",
+    "muted": "#5B6470",
+    "backgroundDark": "#0E1013",
+    "textDark": "#ECEDE8",
+    "mutedDark": "#9AA1AA",
+    "accentDark": "#2CC4B0"
+  },
+  "typography": {
+    "display": "Inter",
+    "heading": "Inter",
+    "body": "Inter"
+  },
+  "logos": {
+    "mark": "mark.svg",
+    "markDark": "mark-dark.svg",
+    "primary": "logo-light.svg",
+    "white": "logo-dark.svg"
+  },
+  "spacing": {
+    "xs": 8,
+    "sm": 16,
+    "md": 24,
+    "lg": 32,
+    "xl": 48,
+    "2xl": 64
+  },
+  "rules": [
+    "Keep the mark small and quiet; it accents the README and docs, never dominates",
+    "One accent only: the middle stream is the leased stream and is the only colored element",
+    "Use the light lockup on light backgrounds and the dark lockup on dark backgrounds",
+    "Keep clear space around the logo of at least half its height"
+  ]
+}
