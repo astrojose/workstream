@@ -444,6 +444,23 @@ func repositoryActivity(t *testing.T, f fixture) {
 	if out, err := cmd.CombinedOutput(); err != nil || !bytes.Contains(out, []byte("1/1 active")) {
 		t.Fatalf("human list: %q, %v", out, err)
 	}
+
+	f.ok(t, "", "claim", "activity", "--by", "agent:tester")
+	t.Setenv("PATH", f.root) // Manifest reads must also work when Git is unavailable.
+	paths := decode[stream.Paths](t, f.ok(t, "", "path", "--repos", "activity"))
+	if paths.Path != filepath.Dir(path) || len(paths.Repos) != 1 || paths.Repos[0] != path {
+		t.Fatalf("manifest checkout paths: %+v", paths)
+	}
+	body := f.ok(t, "", "list", "--metadata-only", "--owner", "agent:tester")
+	info := decode[[]stream.StreamInfo](t, body)
+	want := stream.StreamInfo{Name: "activity", Path: filepath.Dir(path), Owner: "agent:tester", RepoCount: 1}
+	if len(info) != 1 || info[0] != want || bytes.Contains(body.Data, []byte(`"clean"`)) ||
+		bytes.Contains(body.Data, []byte(`"active_repos"`)) {
+		t.Fatalf("metadata-only list: %s", body.Data)
+	}
+	if idle := decode[[]stream.StreamInfo](t, f.ok(t, "", "list", "--metadata-only", "--idle")); len(idle) != 0 {
+		t.Fatalf("claimed stream listed as idle: %+v", idle)
+	}
 }
 
 func repository(t *testing.T, root, name string) string {

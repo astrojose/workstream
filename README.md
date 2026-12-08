@@ -63,7 +63,7 @@ workstream status feature-auth
 
 Use the template for another task with `workstream new feature-payments -t platform`. Each worktree starts on the stream's branch by default. For new branches, Workstream prefers the recorded base branch on `origin` when available. It fetches `origin` by default and surfaces fetch failures as warnings. Pass `--no-fetch` to use local refs. A template entry can select either a registered `base` or a direct `path`. When the starting ref is `HEAD`, the manifest records the base’s current branch or detached commit.
 
-`status`, `add`, `release`, and `template save` can infer the target stream from the current directory. `workstream path <name>` prints the absolute path for shell use. Git status comes from the current checkout, including its live branch and recursively inspected submodules. Existing Git submodule URL overrides in the base still apply. Ahead and behind counts use the branch upstream when available, then the recorded base ref.
+`status`, `add`, `release`, and `template save` can infer the target stream from the current directory. `workstream path <name>` prints the absolute path for shell use. Add `--repos` to include checkout paths from the manifest without scanning Git. Git status comes from the current checkout, including its live branch and recursively inspected submodules. Existing Git submodule URL overrides in the base still apply. Ahead and behind counts use the branch upstream when available, then the recorded base ref.
 
 ## Leases and cleanup
 

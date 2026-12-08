@@ -86,15 +86,25 @@ func (a *application) addCmd() *cobra.Command {
 
 func (a *application) listCmd() *cobra.Command {
 	var owner string
-	var idle bool
+	var idle, metadataOnly bool
 	cmd := command("list", "List workstreams", cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
 		m, err := a.manager()
 		if err != nil {
 			return err
 		}
-		list, err := m.List(cmd.Context(), owner, idle)
+		list, err := m.List(cmd.Context(), owner, idle, metadataOnly)
 		if err != nil {
 			return err
+		}
+		if metadataOnly {
+			rows := [][]string{{"STREAM", "REPOS", "OWNER", "PATH"}}
+			info := make([]stream.StreamInfo, 0, len(list))
+			for _, item := range list {
+				info = append(info, item.StreamInfo)
+				rows = append(rows, []string{item.Name, strconv.Itoa(item.RepoCount), item.Owner, item.Path})
+			}
+			a.data, a.human = info, output.Table(rows)
+			return nil
 		}
 		rows := [][]string{{"STREAM", "REPOS", "OWNER", "STATUS", "PATH"}}
 		for _, item := range list {
@@ -110,6 +120,7 @@ func (a *application) listCmd() *cobra.Command {
 	})
 	cmd.Flags().StringVar(&owner, "owner", "", "Filter by lease owner")
 	cmd.Flags().BoolVar(&idle, "idle", false, "Show unleased streams")
+	cmd.Flags().BoolVar(&metadataOnly, "metadata-only", false, "List workstream metadata without inspecting Git")
 	return cmd
 }
 
@@ -214,10 +225,19 @@ func (a *application) removeCmd() *cobra.Command {
 }
 
 func (a *application) pathCmd() *cobra.Command {
-	return command("path <name>", "Print the absolute path of a stream", cobra.ExactArgs(1), func(_ *cobra.Command, args []string) error {
+	var includeRepos bool
+	cmd := command("path <name>", "Print the absolute path of a stream", cobra.ExactArgs(1), func(_ *cobra.Command, args []string) error {
 		m, err := a.manager()
 		if err != nil {
 			return err
+		}
+		if includeRepos {
+			paths, err := m.Paths(args[0])
+			if err != nil {
+				return err
+			}
+			a.data, a.human = paths, strings.Join(append([]string{paths.Path}, paths.Repos...), "\n")+"\n"
+			return nil
 		}
 		path, err := m.Path(args[0])
 		if err != nil {
@@ -226,4 +246,6 @@ func (a *application) pathCmd() *cobra.Command {
 		a.data, a.human = map[string]string{"path": path}, path+"\n"
 		return nil
 	})
+	cmd.Flags().BoolVar(&includeRepos, "repos", false, "Include checkout paths from the stream manifest")
+	return cmd
 }
