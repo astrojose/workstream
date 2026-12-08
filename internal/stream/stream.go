@@ -79,12 +79,30 @@ func (m Manager) StreamName(name, cwd string) (string, error) {
 }
 
 func (m Manager) Path(name string) (string, error) {
-	dir, _, unlock, err := m.open(name)
+	dir, _, unlock, err := m.openForRead(name)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
 	return dir, nil
+}
+
+type Paths struct {
+	Path  string   `json:"path"`
+	Repos []string `json:"repos"`
+}
+
+func (m Manager) Paths(name string) (Paths, error) {
+	dir, manifest, unlock, err := m.openForRead(name)
+	if err != nil {
+		return Paths{}, err
+	}
+	defer unlock()
+	paths := Paths{Path: dir, Repos: make([]string, 0, len(manifest.Repos))}
+	for _, repo := range manifest.Repos {
+		paths.Repos = append(paths.Repos, filepath.Join(dir, repo.Alias))
+	}
+	return paths, nil
 }
 
 func (m Manager) Claim(name, owner, note string, force bool) (*lease.Lease, error) {
@@ -117,6 +135,16 @@ func (m Manager) lock(name string) (func(), error) {
 }
 
 func (m Manager) open(name string) (string, Manifest, func(), error) {
+	return m.openLocked(name, m.lock)
+}
+
+func (m Manager) openForRead(name string) (string, Manifest, func(), error) {
+	return m.openLocked(name, func(name string) (func(), error) {
+		return store.ReadLock(filepath.Join(m.Root, ".locks", name))
+	})
+}
+
+func (m Manager) openLocked(name string, lock func(string) (func(), error)) (string, Manifest, func(), error) {
 	if err := store.Name("stream name", name); err != nil {
 		return "", Manifest{}, nil, err
 	}
@@ -126,7 +154,7 @@ func (m Manager) open(name string) (string, Manifest, func(), error) {
 	} else if err != nil {
 		return "", Manifest{}, nil, err
 	}
-	unlock, err := m.lock(name)
+	unlock, err := lock(name)
 	if err != nil {
 		return "", Manifest{}, nil, err
 	}

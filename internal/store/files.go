@@ -90,6 +90,15 @@ func write(path string, encode func(*os.File) error) error {
 // Lock serializes processes using the same state. The file stays in place so
 // waiters always lock the same inode, and the OS releases locks on process exit.
 func Lock(path string) (func(), error) {
+	return lock(path, syscall.LOCK_EX)
+}
+
+// ReadLock allows concurrent readers while excluding writers.
+func ReadLock(path string) (func(), error) {
+	return lock(path, syscall.LOCK_SH)
+}
+
+func lock(path string, mode int) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return nil, err
 	}
@@ -98,7 +107,7 @@ func Lock(path string) (func(), error) {
 		return nil, err
 	}
 	for {
-		err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
+		err = syscall.Flock(int(file.Fd()), mode)
 		if !errors.Is(err, syscall.EINTR) {
 			break
 		}

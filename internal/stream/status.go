@@ -33,17 +33,21 @@ type RepoStatus struct {
 	Active    bool   `json:"active"`
 }
 
+type StreamInfo struct {
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	RepoCount int    `json:"repo_count"`
+	Owner     string `json:"owner"`
+}
+
 type Summary struct {
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	RepoCount   int    `json:"repo_count"`
-	Owner       string `json:"owner"`
-	Clean       bool   `json:"clean"`
-	ActiveRepos int    `json:"active_repos"`
+	StreamInfo
+	Clean       bool `json:"clean"`
+	ActiveRepos int  `json:"active_repos"`
 }
 
 func (m Manager) Status(ctx context.Context, name string) (Status, error) {
-	dir, manifest, unlock, err := m.open(name)
+	dir, manifest, unlock, err := m.openForRead(name)
 	if err != nil {
 		return Status{}, err
 	}
@@ -65,7 +69,7 @@ func (m Manager) Status(ctx context.Context, name string) (Status, error) {
 	return status, nil
 }
 
-func (m Manager) List(ctx context.Context, owner string, idle bool) ([]Summary, error) {
+func (m Manager) List(ctx context.Context, owner string, idle, metadataOnly bool) ([]Summary, error) {
 	entries, err := os.ReadDir(m.Root)
 	list := []Summary{}
 	if errors.Is(err, os.ErrNotExist) {
@@ -78,7 +82,7 @@ func (m Manager) List(ctx context.Context, owner string, idle bool) ([]Summary, 
 		if !entry.IsDir() || store.Name("stream name", entry.Name()) != nil {
 			continue
 		}
-		summary, match, err := m.summary(ctx, entry.Name(), owner, idle)
+		summary, match, err := m.summary(ctx, entry.Name(), owner, idle, metadataOnly)
 		if errors.Is(err, os.ErrNotExist) || (err != nil && apperr.From(err).Code == apperr.Missing) {
 			continue
 		}
@@ -92,8 +96,8 @@ func (m Manager) List(ctx context.Context, owner string, idle bool) ([]Summary, 
 	return list, nil
 }
 
-func (m Manager) summary(ctx context.Context, name, owner string, idle bool) (Summary, bool, error) {
-	dir, manifest, unlock, err := m.open(name)
+func (m Manager) summary(ctx context.Context, name, owner string, idle, metadataOnly bool) (Summary, bool, error) {
+	dir, manifest, unlock, err := m.openForRead(name)
 	if err != nil {
 		return Summary{}, false, err
 	}
@@ -105,10 +109,14 @@ func (m Manager) summary(ctx context.Context, name, owner string, idle bool) (Su
 	if (idle && current != nil) || (owner != "" && (current == nil || current.Owner != owner)) {
 		return Summary{}, false, nil
 	}
-	summary := Summary{Name: name, Path: dir, RepoCount: len(manifest.Repos), Owner: "idle", Clean: true}
+	info := StreamInfo{Name: name, Path: dir, RepoCount: len(manifest.Repos), Owner: "idle"}
 	if current != nil {
-		summary.Owner = current.Owner
+		info.Owner = current.Owner
 	}
+	if metadataOnly {
+		return Summary{StreamInfo: info}, true, nil
+	}
+	summary := Summary{StreamInfo: info, Clean: true}
 	repos, err := m.inspect(ctx, dir, manifest.Repos)
 	if err != nil {
 		return Summary{}, false, err
