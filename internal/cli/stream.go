@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 
@@ -14,17 +15,24 @@ import (
 
 func (a *application) newCmd() *cobra.Command {
 	var opts stream.NewOptions
-	cmd := command("new <name>", "Create a workstream", cobra.ExactArgs(1), func(cmd *cobra.Command, args []string) error {
+	cmd := command("new <name> [base-or-path...]", "Create a workstream, optionally with repos", cobra.MinimumNArgs(1), func(cmd *cobra.Command, args []string) error {
 		m, err := a.manager()
 		if err != nil {
 			return err
 		}
-		opts.Name = args[0]
+		opts.Name, opts.Repos = args[0], args[1:]
+		if opts.Cwd, err = os.Getwd(); err != nil {
+			return err
+		}
 		result, err := m.New(cmd.Context(), opts)
 		if err != nil {
 			return err
 		}
-		a.data, a.human, a.warnings = result, fmt.Sprintf("Created %s\n", result.Path), result.Warnings
+		human := fmt.Sprintf("Created %s\n", result.Path)
+		for _, repo := range result.Manifest.Repos {
+			human += fmt.Sprintf("  %s on %s\n", repo.Alias, repo.Branch)
+		}
+		a.data, a.human, a.warnings = result, human, result.Warnings
 		return nil
 	})
 	flags := cmd.Flags()
@@ -248,4 +256,50 @@ func (a *application) pathCmd() *cobra.Command {
 	})
 	cmd.Flags().BoolVar(&includeRepos, "repos", false, "Include checkout paths from the stream manifest")
 	return cmd
+}
+
+func (a *application) openCmd() *cobra.Command {
+	var with string
+	cmd := command("open [name]", "Open a stream in your editor", cobra.MaximumNArgs(1), func(cmd *cobra.Command, args []string) error {
+		m, err := a.manager()
+		if err != nil {
+			return err
+		}
+		name, err := resolveTarget(m, first(args))
+		if err != nil {
+			return err
+		}
+		path, err := m.Path(name)
+		if err != nil {
+			return err
+		}
+		argv := editorCommand(with)
+		if len(argv) == 0 {
+			return apperr.New(apperr.Invalid, "no editor found; pass --with or set $VISUAL or $EDITOR")
+		}
+		child := exec.CommandContext(cmd.Context(), argv[0], append(argv[1:], path)...)
+		child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, a.stderr
+		if err := child.Run(); err != nil {
+			return fmt.Errorf("open %s with %s: %w", name, argv[0], err)
+		}
+		a.data = map[string]any{"path": path, "command": argv}
+		return nil
+	})
+	cmd.Flags().StringVar(&with, "with", "", "Editor command, such as code or zed (defaults to $WORKSTREAM_EDITOR, $VISUAL, then $EDITOR)")
+	return cmd
+}
+
+// editorCommand picks the first configured editor, falling back to the OS file opener.
+func editorCommand(with string) []string {
+	for _, value := range []string{with, os.Getenv("WORKSTREAM_EDITOR"), os.Getenv("VISUAL"), os.Getenv("EDITOR")} {
+		if fields := strings.Fields(value); len(fields) > 0 {
+			return fields
+		}
+	}
+	for _, opener := range []string{"open", "xdg-open"} {
+		if path, err := exec.LookPath(opener); err == nil {
+			return []string{path}
+		}
+	}
+	return nil
 }

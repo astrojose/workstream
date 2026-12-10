@@ -99,7 +99,7 @@ func (a *application) root() *cobra.Command {
 	root.Args = checked(cobra.NoArgs)
 	root.Run = func(cmd *cobra.Command, _ []string) { a.showHelp(cmd) }
 	root.AddCommand(a.initCmd(), a.baseCmd(), a.templateCmd(), a.newCmd(), a.addCmd(),
-		a.listCmd(), a.statusCmd(), a.claimCmd(), a.releaseCmd(), a.removeCmd(), a.pathCmd(), a.versionCmd())
+		a.listCmd(), a.statusCmd(), a.claimCmd(), a.releaseCmd(), a.removeCmd(), a.pathCmd(), a.openCmd(), a.versionCmd())
 	return root
 }
 

@@ -19,9 +19,12 @@ import (
 type NewOptions struct {
 	Name     string
 	Template string
-	Branch   string
-	Owner    string
-	NoFetch  bool
+	// Repos are registered base aliases or repository paths, resolved like `add` arguments.
+	Repos   []string
+	Cwd     string
+	Branch  string
+	Owner   string
+	NoFetch bool
 }
 
 type AddOptions struct {
@@ -89,23 +92,35 @@ func (m Manager) New(ctx context.Context, opts NewOptions) (Created, error) {
 	}
 
 	var pending []provision
+	aliases := make(map[string]bool)
+	queue := func(source config.TemplateRepo, from string) error {
+		repo, modules, err := m.resolve(ctx, source, from, opts.Branch)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(repo.Alias)
+		if aliases[key] {
+			return apperr.New(apperr.Exists, "duplicate repo alias %q", repo.Alias)
+		}
+		aliases[key] = true
+		pending = append(pending, provision{repo: repo, submodules: modules})
+		return nil
+	}
 	if opts.Template != "" {
 		t, err := config.ReadTemplate(m.ConfigPath, opts.Template)
 		if err != nil {
 			return Created{}, err
 		}
-		aliases := make(map[string]bool)
 		for _, source := range t.Repos {
-			repo, modules, err := m.resolve(ctx, source, filepath.Dir(m.ConfigPath), opts.Branch)
-			if err != nil {
+			if err := queue(source, filepath.Dir(m.ConfigPath)); err != nil {
 				return Created{}, err
 			}
-			key := strings.ToLower(repo.Alias)
-			if aliases[key] {
-				return Created{}, apperr.New(apperr.Exists, "duplicate repo alias %q", repo.Alias)
-			}
-			aliases[key] = true
-			pending = append(pending, provision{repo: repo, submodules: modules})
+		}
+	}
+	for _, arg := range opts.Repos {
+		source, from := m.sourceArg(arg, opts.Cwd)
+		if err := queue(source, from); err != nil {
+			return Created{}, err
 		}
 	}
 
@@ -165,17 +180,11 @@ func (m Manager) Add(ctx context.Context, opts AddOptions) (Added, error) {
 	if err := m.Git.ValidateBranch(ctx, dir, opts.Branch); err != nil {
 		return Added{}, err
 	}
-	source := config.TemplateRepo{Alias: opts.Alias, BaseBranch: opts.BaseBranch, Submodules: opts.Submodules}
-	from := opts.Cwd
-	if _, exists := m.Config.Bases[opts.Source]; exists {
-		source.Base = opts.Source
-		from = filepath.Dir(m.ConfigPath)
-		if source.Alias == "" {
-			source.Alias = opts.Source
-		}
-	} else {
-		source.Path = opts.Source
+	source, from := m.sourceArg(opts.Source, opts.Cwd)
+	if opts.Alias != "" {
+		source.Alias = opts.Alias
 	}
+	source.BaseBranch, source.Submodules = opts.BaseBranch, opts.Submodules
 	repo, modules, err := m.resolve(ctx, source, from, opts.Branch)
 	if err != nil {
 		return Added{}, err
@@ -208,6 +217,14 @@ func (m Manager) Add(ctx context.Context, opts AddOptions) (Added, error) {
 		warnings = append(warnings, p.warning)
 	}
 	return Added{Path: path, Repo: p.repo, Warnings: warnings}, nil
+}
+
+// sourceArg resolves a command-line repo argument: a registered base alias, or a path relative to cwd.
+func (m Manager) sourceArg(arg, cwd string) (config.TemplateRepo, string) {
+	if _, exists := m.Config.Bases[arg]; exists {
+		return config.TemplateRepo{Base: arg, Alias: arg}, filepath.Dir(m.ConfigPath)
+	}
+	return config.TemplateRepo{Path: arg}, cwd
 }
 
 func (m Manager) provision(ctx context.Context, dir string, p *provision, skipFetch bool) error {

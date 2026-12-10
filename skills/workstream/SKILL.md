@@ -18,7 +18,7 @@ description: Manage isolated multi-repo workstreams (worktrees + submodules) usi
    - Use the registered alias with `workstream add` or the selected template. If `ensure` reports a conflict, surface it and ask which source to use. Leave data paths to Workstream's configuration.
 5. **Create or claim before editing:**
    - New task: `workstream new <stream-name> -t <template> --lease agent:<your-name> --json`
-   - Without a template, create the stream with `--lease` and add each ensured alias with `workstream add <alias> --stream <stream-name> --by agent:<your-name> --json`.
+   - Without a template, pass the ensured aliases to `new`: `workstream new <stream-name> <alias>... --lease agent:<your-name> --json`. Add more later with `workstream add <alias> --stream <stream-name> --by agent:<your-name> --json`.
    - Existing idle stream: `workstream claim <stream-name> --by agent:<your-name> --json`
    - Use a distinct lease owner for each concurrent session. Pass the same owner to `add --by`, `release --by`, and `rm --by`.
    - Never `--force` claim a stream leased by another owner unless the user explicitly instructs you to.
