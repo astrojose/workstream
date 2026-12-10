@@ -12,7 +12,7 @@ go vet ./...
 go test ./...
 ```
 
-The tests build the CLI and drive it against throwaway local Git repositories, including nested submodules. They never touch your real config or streams. For a manual end-to-end check, follow [Verify on a disposable repository](README.md#verify-on-a-disposable-repository).
+The tests build the CLI and drive it against throwaway local Git repositories, including nested submodules. They never touch your real config or streams. For a manual end-to-end check, follow [Manual end-to-end check](#manual-end-to-end-check).
 
 ## Repository layout
 
@@ -42,6 +42,41 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with a scope wh
 ## Brand assets
 
 `docs/brand/brand.json` holds the palette, type, and logo tokens. The PNG icons are rendered from `docs/brand/designs/*.json` with hiatelier. Only maintainers need it, to re-render the PNGs. Run it from `docs/brand`. Output paths resolve from the design file, for example `hiatelier render designs/app-icon-light.json -o ../../assets/app-icon-light.png`. The SVG logos in `docs/assets` are the source of truth. Edit them directly.
+
+## Manual end-to-end check
+
+```sh
+demo="$(mktemp -d)"
+go build -o "$demo/workstream" ./cmd/workstream
+git init -b main "$demo/base"
+git -C "$demo/base" -c user.name=Demo -c user.email=demo@example.com commit --allow-empty -m "initial"
+printf 'streams_dir = "%s/streams"\ndefault_owner = "human:demo"\n' "$demo" > "$demo/config.toml"
+ws_demo() { "$demo/workstream" --config "$demo/config.toml" "$@"; }
+
+ws_demo init
+ws_demo base add demo "$demo/base" --default-branch main
+ws_demo new verify --lease agent:demo
+ws_demo add demo -s verify --by agent:demo --no-fetch
+ws_demo status verify --json
+```
+
+The status should report branch `verify`, owner `agent:demo`, and zero dirty and untracked files. Run the following commands to check the lease and dirty-worktree protections.
+
+```sh
+ws_demo release verify --json
+touch "$demo/streams/verify/demo/local.txt"
+ws_demo rm verify --by agent:demo --json
+```
+
+The release should exit 5 with `LEASE_CONFLICT`. The removal should exit 6 with `DIRTY_WORKTREE` and leave the file in place. Once you've checked both, remove the demo worktree and verify only the original checkout remains.
+
+```sh
+rm "$demo/streams/verify/demo/local.txt"
+ws_demo release verify --by agent:demo
+ws_demo rm verify --delete-branches
+git -C "$demo/base" worktree list
+unset -f ws_demo
+```
 
 ## Releasing
 

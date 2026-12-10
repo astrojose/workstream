@@ -5,88 +5,120 @@
   </picture>
 </h1>
 
-Workstream gives each task one directory that holds a linked Git worktree from every repository the task touches. Parallel agents and people never share a checkout, leases record who owns each stream, and every command can emit JSON with stable exit codes.
+<p align="center"><strong>One folder per task, across all your repos.</strong></p>
 
-## How it works
+You're halfway through a feature that touches the web app and the API. A bug report comes in. Normally you'd stash, switch branches in both repos, fix the bug, then switch back and hope nothing got mixed up.
 
-- **Base**: a canonical clone registered under an alias. Workstream fetches it and creates stream branches and linked worktrees from it, but never changes its working tree.
-- **Stream**: one directory per task, with a worktree for each base on the stream's branch and a `workstream.toml` manifest.
-- **Template**: a saved set of bases, so the next multi-repo task starts with one command.
-- **Lease**: a `.lease` file naming the owner, such as `agent:codex-1` or `human:alex`. Lease-sensitive commands refuse to act for another owner.
-- **Handoff**: an `AGENTS.md` at the stream root routes a fresh agent session to each checkout.
+With Workstream, each task gets its own folder with every repo it needs, already on the task's branch. Switching tasks means opening a different folder. Your original clones never change, and nothing is stashed.
 
-## Install
+The same isolation lets AI coding agents work in parallel: give each agent its own workstream, and they never edit the same checkout.
 
-Workstream needs Git on `PATH` and runs on macOS and Linux.
+## Quick start
 
 ```sh
 curl -fsSL https://workstream.astrojose.xyz/install.sh | sh
 workstream init
 ```
 
-The script downloads the latest release for your platform, checks it against the release checksums, and installs the binary to `~/.local/bin`. Set `WORKSTREAM_VERSION=v0.2.0` to pin a release or `WORKSTREAM_INSTALL_DIR` to choose another directory. Run it again to upgrade.
-
-With Homebrew on macOS:
+Start a task with the repos it touches. Pass paths to your existing clones:
 
 ```sh
-brew install --cask astrojose/tap/workstream
+workstream new checkout ~/code/web ~/code/api
 ```
 
-With Go 1.23 or later, install from the module path, or run `go install ./cmd/workstream` from a checkout:
+This creates `~/.workstreams/streams/checkout/`, containing `web/` and `api/`, both on a new `checkout` branch. Open it in your editor:
 
 ```sh
-go install github.com/astrojose/workstream/cmd/workstream@latest
+workstream open checkout
 ```
 
-[`.goreleaser.yaml`](.goreleaser.yaml) builds macOS and Linux archives that include the binary, this README, the license, and the agent skill. Run `workstream version --json` to confirm which build is on `PATH`.
-
-Workstream keeps config and templates in `$XDG_CONFIG_HOME/workstream` or `~/.config/workstream`. Set `--config /path/to/config.toml` to use a separate config and its sibling `templates/` directory.
-
-Data defaults to `~/.workstreams`, with linked checkouts in `streams/` and managed clones in `bases/`. Set `WORKSTREAM_HOME` to choose another data directory. Configured `streams_dir` and `bases_dir` take precedence over those defaults, so existing configured roots stay in use. Each stream contains a `workstream.toml` manifest and a `.lease` file while claimed.
-
-## Prepare base repositories
-
-Give `base ensure` a repository URL and an alias. Supply `--path` to use a specific canonical clone, or let Workstream reuse its registration or provision a managed clone.
+When the work is merged, remove it. Workstream refuses if any checkout has uncommitted changes:
 
 ```sh
-workstream base ensure web --repo https://github.com/example/web.git --path ~/work/bases/web --default-branch main --json
-workstream base ensure api --repo git@github.com:example/api.git --submodules --json
+workstream rm checkout --delete-branches
 ```
 
-Workstream checks the configured `origin` against the requested repository. A conflicting alias, path, or origin stops the operation. If you omit `--default-branch`, Workstream uses the registered starting branch or the clone's `origin/HEAD`. Managed clones are stored by host and repository namespace. Repeating the command returns the same verified base. The JSON `action` is `cloned` or `reused`.
+## Why use it
 
-## Create a stream
+- **Switch tasks without stashing.** Each task keeps its own checkouts, branches, and uncommitted work.
+- **Change several repos together.** A feature across web, API, and shared libraries lives in one folder you can open as one project.
+- **Run AI agents side by side.** Each agent works in its own workstream, so agents and people never overwrite each other.
+- **Repeat common setups.** Save a set of repos as a template and start the next task with one command.
+
+## How it works
+
+Workstream uses [Git worktrees](https://git-scm.com/docs/git-worktree): extra checkouts that share one clone's history. Creating one is fast and doesn't copy the repository.
+
+| Term | Meaning |
+| --- | --- |
+| **Workstream** | A folder for one task, holding one checkout per repo, all on the task's branch. |
+| **Repo** (a *base* in commands) | Your existing clone. Workstream creates checkouts from it and never changes its working tree. |
+| **Template** | A saved list of repos, so `workstream new <task> -t <template>` sets up the same repos again. |
+| **Owner** (a *lease* in commands) | Optional. Records who is working in a workstream, such as `human:alex` or `agent:codex-1`, so others don't act on it by mistake. |
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `workstream new <task> [repo...]` | Create a workstream, optionally with repos (paths or registered names) |
+| `workstream add <repo> -s <task>` | Add another repo to a workstream |
+| `workstream open [task]` | Open a workstream in your editor |
+| `workstream list` | List workstreams with owner and Git status |
+| `workstream status [task]` | Show each repo's branch, ahead/behind, and changes |
+| `workstream path <task>` | Print a workstream's path, for `cd "$(workstream path checkout)"` |
+| `workstream rm <task>` | Remove a workstream after checking for uncommitted changes |
+
+Commands that take `[task]` use the workstream containing the current directory when you leave it out.
+
+`open` uses `--with <command>`, then `$WORKSTREAM_EDITOR`, `$VISUAL`, or `$EDITOR`, and falls back to the system opener. For example, `export WORKSTREAM_EDITOR=code` opens VS Code with every repo in the workstream visible.
+
+## Register repos and save templates
+
+Passing paths works for one-off tasks. For repos you use often, register them once under a short name:
 
 ```sh
-workstream base add web ~/work/bases/web --default-branch main
-workstream base add api ~/work/bases/api --default-branch main --submodules
-workstream new feature-auth
-workstream add web --stream feature-auth
-workstream add api --stream feature-auth
-workstream template save platform --stream feature-auth --description "Web and API"
-workstream status feature-auth
+workstream base add web ~/code/web --default-branch main
+workstream base add api ~/code/api --default-branch main --submodules
+workstream new checkout web api
 ```
 
-Use the template for another task with `workstream new feature-payments -t platform`. Each worktree starts on the stream's branch by default. For new branches, Workstream prefers the recorded base branch on `origin` when available. It fetches `origin` by default and surfaces fetch failures as warnings. Pass `--no-fetch` to use local refs. A template entry can select either a registered `base` or a direct `path`. When the starting ref is `HEAD`, the manifest records the base’s current branch or detached commit.
-
-`status`, `add`, `release`, and `template save` can infer the target stream from the current directory. `workstream path <name>` prints the absolute path for shell use. Add `--repos` to include checkout paths from the manifest without scanning Git. Git status comes from the current checkout, including its live branch and recursively inspected submodules. Existing Git submodule URL overrides in the base still apply. Ahead and behind counts use the branch upstream when available, then the recorded base ref.
-
-## Leases and cleanup
+`base ensure` registers a repo from its URL. It reuses an existing clone, or clones into `~/.workstreams/bases/` when there isn't one:
 
 ```sh
-workstream claim feature-payments --by agent:example --note "Implement checkout"
-workstream list --owner agent:example
-workstream release feature-payments --by agent:example
-workstream rm feature-payments --delete-branches
+workstream base ensure api --repo git@github.com:example/api.git
 ```
 
-`claim`, `add`, `release`, and `rm` use `default_owner` when `--by` is omitted. `init` sets that owner using the local account. An agent should pass its own identifier for each lease-sensitive operation. `--force` bypasses a conflicting lease. On `rm`, it also permits discarding dirty worktrees.
+Save a workstream's repos as a template, then reuse it:
 
-`rm` checks every checkout for tracked and untracked changes, including initialized submodules, before it removes any. Removing a stream deletes its directory and any ignored files or loose files at its root. `--delete-branches` removes merged branches originally created by Workstream. It reports any unmerged branches it retains. With `--force --delete-branches`, those Workstream-created branches can be deleted even when unmerged.
+```sh
+workstream template save platform --stream checkout --description "Web and API"
+workstream new payments -t platform
+```
 
-## JSON and agent use
+New branches start from the registered default branch, or from the clone's current branch when you pass a path. Workstream fetches `origin` first and starts from the remote copy of that branch when there is one. Fetch failures are reported as warnings. Pass `--no-fetch` to use local refs and `--branch` to choose another branch name. On `add`, `--base-branch` starts from another ref.
 
-Pass `--json` to get one object with `ok`, `command`, `data`, and `error`. For example, `workstream status feature-auth --json` returns the stream's absolute path, lease, and live per-repo status. For subcommands such as `base list`, `command` contains the full command path. `--verbose` sends Git diagnostics to stderr.
+## Finish a task
+
+`rm` checks every checkout, including initialized submodules, for tracked and untracked changes before it removes anything. `--delete-branches` deletes the branches Workstream created once they're merged, and reports any it keeps. `--force` removes the workstream even with uncommitted changes, and with `--delete-branches` also deletes unmerged branches.
+
+## Use it with AI agents
+
+### Owners
+
+Give each agent its own owner ID. Commands that change a workstream refuse to act for a different owner:
+
+```sh
+workstream new checkout web api --lease agent:codex-1
+workstream claim checkout --by agent:codex-1 --note "Implement checkout"
+workstream list --owner agent:codex-1
+workstream release checkout --by agent:codex-1
+```
+
+`claim`, `add`, `release`, and `rm` use `default_owner` from your config when `--by` is omitted. `init` sets it from your local account. `--force` overrides another owner's claim.
+
+### JSON output
+
+Pass `--json` to any command to get one object with `ok`, `command`, `data`, and `error`. `--verbose` sends Git diagnostics to stderr. Exit codes are stable:
 
 | Exit | Error code |
 | --- | --- |
@@ -98,72 +130,49 @@ Pass `--json` to get one object with `ok`, `command`, `data`, and `error`. For e
 | 5 | `LEASE_CONFLICT` |
 | 6 | `DIRTY_WORKTREE` |
 
-## Install the agent plugin
+### Agent plugin
 
-The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host, then run `workstream version --json` from the agent session to confirm the binary is on its `PATH`. Builds without the `version` command are too old for this skill, so reinstall them. The skill uses your local Workstream configuration, templates, and leases.
-
-Register the [GitHub marketplace](https://github.com/astrojose/workstream) once its files are available on the repository's default branch.
-
-### Codex
+The plugin teaches Codex, Claude Code, and other compatible agents to use Workstream through the [Workstream skill](skills/workstream/SKILL.md). Install the CLI on the agent's machine first.
 
 ```sh
+# Codex
 codex plugin marketplace add astrojose/workstream
 codex plugin add workstream@workstream
-```
 
-### Claude Code
-
-```sh
+# Claude Code
 claude plugin marketplace add astrojose/workstream
 claude plugin install workstream@workstream
 ```
 
-Open a fresh session and ask “Use Workstream to list my streams and show who owns each lease.” In Claude Code, you can also invoke `/workstream:workstream`. Compatible Agent Plugins hosts discover the same skill through the [portable manifest](plugin.json).
+Open a fresh session and ask: “Use Workstream to list my workstreams and who owns each.” In Claude Code you can also run `/workstream:workstream`. Other Agent Plugins hosts find the skill through the [portable manifest](plugin.json).
 
-When handing work from planning to execution, open the stream root in a fresh agent session and claim it with that session's own owner ID. The root `AGENTS.md` routes the session to the checkouts and any local scope or handoff notes. You can also continue in the current session.
+When the skill prepares a workstream for another session, it writes an `AGENTS.md` at the workstream root that points to each checkout. Open a new agent session there and have it claim the workstream with its own owner ID.
 
-To test from a local checkout, run the marketplace registration command with the checkout's absolute path in place of `astrojose/workstream`. The plugin ID remains `workstream@workstream`.
+## Raycast
 
-## Verify on a disposable repository
+[Workstream for Raycast](https://github.com/astrojose/workstream-raycast) lists your workstreams, opens them in your editor or an agent, and shows their status in the menu bar.
 
-```sh
-demo="$(mktemp -d)"
-go build -o "$demo/workstream" ./cmd/workstream
-git init -b main "$demo/base"
-git -C "$demo/base" -c user.name=Demo -c user.email=demo@example.com commit --allow-empty -m "initial"
-printf 'streams_dir = "%s/streams"\ndefault_owner = "human:demo"\n' "$demo" > "$demo/config.toml"
-ws_demo() { "$demo/workstream" --config "$demo/config.toml" "$@"; }
+## Install options
 
-ws_demo init
-ws_demo base add demo "$demo/base" --default-branch main
-ws_demo new verify --lease agent:demo
-ws_demo add demo -s verify --by agent:demo --no-fetch
-ws_demo status verify --json
-```
+Workstream needs Git and runs on macOS and Linux.
 
-The status should report branch `verify`, owner `agent:demo`, and zero dirty and untracked files. Run the following commands to check the lease and dirty-worktree protections.
+| Method | Command |
+| --- | --- |
+| Install script | `curl -fsSL https://workstream.astrojose.xyz/install.sh \| sh` |
+| Homebrew (macOS) | `brew install --cask astrojose/tap/workstream` |
+| Go 1.23+ | `go install github.com/astrojose/workstream/cmd/workstream@latest` |
 
-```sh
-ws_demo release verify --json
-touch "$demo/streams/verify/demo/local.txt"
-ws_demo rm verify --by agent:demo --json
-```
+The install script checks the download against the release checksums and installs to `~/.local/bin`. Set `WORKSTREAM_VERSION=v0.2.0` to pin a release or `WORKSTREAM_INSTALL_DIR` to change the directory. Run it again to upgrade. Prebuilt archives are on the [releases page](https://github.com/astrojose/workstream/releases). `workstream version` shows the installed build.
 
-The release should exit 5 with `LEASE_CONFLICT`. The removal should exit 6 with `DIRTY_WORKTREE` and leave the file in place. Once you've checked both, remove the demo worktree and verify only the original checkout remains.
+### Where files live
 
-```sh
-rm "$demo/streams/verify/demo/local.txt"
-ws_demo release verify --by agent:demo
-ws_demo rm verify --delete-branches
-git -C "$demo/base" worktree list
-unset -f ws_demo
-```
-
-Run `go test ./...` for unit tests and subprocess tests with local Git repositories, including nested submodules.
+- Config and templates: `~/.config/workstream`, or `$XDG_CONFIG_HOME/workstream`. Use `--config <file>` for a separate config.
+- Workstreams: `~/.workstreams/streams`. Clones made by `base ensure`: `~/.workstreams/bases`. Set `WORKSTREAM_HOME` to move both, or set `streams_dir` and `bases_dir` in the config.
+- Each workstream has a `workstream.toml` manifest, plus a `.lease` file while someone owns it.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, and pull request guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, a manual end-to-end check, and releases.
 
 ## License
 
