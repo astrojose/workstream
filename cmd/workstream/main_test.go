@@ -54,6 +54,7 @@ func TestCLI(t *testing.T) {
 		{"fetch and branches", fetchAndBranches},
 		{"arguments and concurrent mutations", concurrentMutations},
 		{"ensure bases and prepare a stream", ensureBases},
+		{"new with repos and open", newWithReposAndOpen},
 		{"version", reportVersion},
 	}
 	for _, tc := range tests {
@@ -357,6 +358,45 @@ func concurrentMutations(t *testing.T, f fixture) {
 		t.Fatalf("verbose status with inherited GIT_DIR: %v, stdout %s, stderr %s", err, out, &diagnostics)
 	}
 	f.ok(t, "", "rm", "race", "--delete-branches")
+}
+
+func newWithReposAndOpen(t *testing.T, f fixture) {
+	repository(t, f.root, "web")
+	api := repository(t, f.root, "api")
+	f.ok(t, "", "base", "add", "svc", api, "--default-branch", "main")
+
+	created := decode[stream.Created](t, f.ok(t, f.root, "new", "quick", "web", "svc", "--no-fetch"))
+	var aliases []string
+	for _, repo := range created.Manifest.Repos {
+		aliases = append(aliases, repo.Alias)
+		if branch := strings.TrimSpace(git(t, filepath.Join(created.Path, repo.Alias), "branch", "--show-current")); branch != "quick" {
+			t.Fatalf("%s branch = %q, want quick", repo.Alias, branch)
+		}
+	}
+	if strings.Join(aliases, ",") != "web,svc" {
+		t.Fatalf("repos = %v, want web,svc", aliases)
+	}
+
+	f.run(t, f.root, 4, "new", "dup", "web", "web", "--no-fetch")
+	if _, err := os.Stat(filepath.Join(f.streams, "dup")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("duplicate repos left a stream behind: %v", err)
+	}
+
+	log := filepath.Join(f.root, "opened")
+	editor := filepath.Join(f.root, "editor")
+	write(t, editor, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> "+log+"\n")
+	if err := os.Chmod(editor, 0700); err != nil {
+		t.Fatal(err)
+	}
+	f.ok(t, "", "open", "quick", "--with", editor)
+	f.ok(t, filepath.Join(created.Path, "web"), "open", "--with", editor)
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := created.Path + "\n" + created.Path + "\n"; string(data) != want {
+		t.Fatalf("editor args = %q, want %q", data, want)
+	}
 }
 
 func reportVersion(t *testing.T, f fixture) {
