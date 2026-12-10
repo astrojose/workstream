@@ -42,3 +42,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with a scope wh
 ## Brand assets
 
 `docs/brand/brand.json` holds the palette, type, and logo tokens. The PNG icons are rendered from `docs/brand/designs/*.json` with hiatelier. Only maintainers need it, to re-render the PNGs. Run it from `docs/brand`. Output paths resolve from the design file, for example `hiatelier render designs/app-icon-light.json -o ../../assets/app-icon-light.png`. The SVG logos in `docs/assets` are the source of truth. Edit them directly.
+
+## Releasing
+
+Push a `v*` tag from `main`, for example `git tag -a v0.3.0 -m v0.3.0 && git push origin v0.3.0`. The [release workflow](.github/workflows/release.yml) runs the tests, publishes the GitHub release with `install.sh`, and updates the cask in [astrojose/homebrew-tap](https://github.com/astrojose/homebrew-tap) using the `HOMEBREW_TAP_DEPLOY_KEY` secret.

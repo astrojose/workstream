@@ -31,3 +31,22 @@ release:
   # Serves the installer at releases/latest/download/install.sh.
   extra_files:
     - glob: ./install.sh
+
+homebrew_casks:
+  - name: workstream
+    repository:
+      owner: astrojose
+      name: homebrew-tap
+      git:
+        url: git@github.com:astrojose/homebrew-tap.git
+        private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
+    homepage: https://github.com/astrojose/workstream
+    description: One folder per task, across all your repos
+    license: MIT
+    hooks:
+      post:
+        # The binary is not notarized; clear the quarantine flag so macOS runs it.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/workstream"], must_succeed: false
+          end

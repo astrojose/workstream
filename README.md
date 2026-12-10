@@ -26,6 +26,12 @@ workstream init
 
 The script downloads the latest release for your platform, checks it against the release checksums, and installs the binary to `~/.local/bin`. Set `WORKSTREAM_VERSION=v0.2.0` to pin a release or `WORKSTREAM_INSTALL_DIR` to choose another directory. Run it again to upgrade.
 
+With Homebrew on macOS:
+
+```sh
+brew install --cask astrojose/tap/workstream
+```
+
 With Go 1.23 or later, install from the module path, or run `go install ./cmd/workstream` from a checkout:
 
 ```sh
