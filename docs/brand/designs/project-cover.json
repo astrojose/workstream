@@ -1,0 +1,17 @@
+{
+  "version": "1",
+  "name": "project-cover",
+  "canvas": { "width": 1280, "height": 720, "background": "brand.color.backgroundDark" },
+  "layers": [
+    {
+      "id": "mark",
+      "type": "image",
+      "src": "brand.logo.markDark",
+      "x": 512,
+      "y": 228,
+      "width": 264,
+      "height": 264,
+      "fit": "contain"
+    }
+  ]
+}
