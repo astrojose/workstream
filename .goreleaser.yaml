@@ -23,6 +23,10 @@ archives:
       - LICENSE
       - skills/workstream/SKILL.md
 
+checksum:
+  # install.sh downloads checksums.txt by this fixed name.
+  name_template: checksums.txt
+
 release:
   # Serves the installer at releases/latest/download/install.sh.
   extra_files:
