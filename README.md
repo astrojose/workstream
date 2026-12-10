@@ -17,19 +17,19 @@ Workstream gives each task one directory that holds a linked Git worktree from e
 
 ## Install
 
-Workstream needs Git on `PATH`, runs on macOS and Linux, and builds with Go 1.23 or later.
-
-From a checkout:
+Workstream needs Git on `PATH` and runs on macOS and Linux.
 
 ```sh
-go install ./cmd/workstream
+curl -fsSL https://workstream.astrojose.xyz/install.sh | sh
 workstream init
 ```
 
-From the module path, while the repository is private, tell Go to skip the public module proxy and use your Git credentials:
+The script downloads the latest release for your platform, checks it against the release checksums, and installs the binary to `~/.local/bin`. Set `WORKSTREAM_VERSION=v0.2.0` to pin a release or `WORKSTREAM_INSTALL_DIR` to choose another directory. Run it again to upgrade.
+
+With Go 1.23 or later, install from the module path, or run `go install ./cmd/workstream` from a checkout:
 
 ```sh
-GOPRIVATE=github.com/astrojose/workstream go install github.com/astrojose/workstream/cmd/workstream@latest
+go install github.com/astrojose/workstream/cmd/workstream@latest
 ```
 
 [`.goreleaser.yaml`](.goreleaser.yaml) builds macOS and Linux archives that include the binary, this README, the license, and the agent skill. Run `workstream version --json` to confirm which build is on `PATH`.
@@ -96,7 +96,7 @@ Pass `--json` to get one object with `ok`, `command`, `data`, and `error`. For e
 
 The Workstream plugin contains the [Workstream skill](skills/workstream/SKILL.md). Follow the [CLI setup](#install) on the agent host, then run `workstream version --json` from the agent session to confirm the binary is on its `PATH`. Builds without the `version` command are too old for this skill, so reinstall them. The skill uses your local Workstream configuration, templates, and leases.
 
-Register the [GitHub marketplace](https://github.com/astrojose/workstream) once its files are available on the repository's default branch. Use Git credentials with read access if the repository is private.
+Register the [GitHub marketplace](https://github.com/astrojose/workstream) once its files are available on the repository's default branch.
 
 ### Codex
 

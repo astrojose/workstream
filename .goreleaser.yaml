@@ -22,3 +22,8 @@ archives:
       - README.md
       - LICENSE
       - skills/workstream/SKILL.md
+
+release:
+  # Serves the installer at releases/latest/download/install.sh.
+  extra_files:
+    - glob: ./install.sh
