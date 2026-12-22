@@ -150,7 +150,7 @@ When the skill prepares a workstream for another session, it writes an `AGENTS.m
 
 ## Raycast
 
-[Workstream for Raycast](https://github.com/astrojose/workstream-raycast) lists your workstreams, opens them in your editor or an agent, and shows their status in the menu bar.
+[Workstream for Raycast](https://www.raycast.com/joseph_emmanuel/workstream-agent-workspaces) lists your workstreams, opens them in your editor or an agent, and shows their status in the menu bar.
 
 ## Install options
 
